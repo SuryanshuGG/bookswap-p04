@@ -35,7 +35,7 @@ MESSAGES = {
     "not_approved": "Your name and roll number aren't on the approved list. Please contact the literary club coordinator.",
     "email_taken": "This email already belongs to another student. Please sign in instead.",
     "check_inbox": "Account created. We sent a verification link to {email}. Open it, then sign in.",
-    "unverified": "Verify your email first. Open the link we sent to {email}, then sign in again.",
+    "unverified": "Your password is right, but {email} isn't verified yet. Open the link in the email from BookSwap (noreply@bookswap-p04.firebaseapp.com, check Spam), then tap Sign in again. No email? Tap Resend verification email below.",
     "resent": "We sent a new verification link to {email}.",
     "not_on_list": "This email isn't on the Users list. Please contact the literary club coordinator.",
     "no_password": "Please enter your password.",

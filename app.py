@@ -68,16 +68,17 @@ def verified_sign_in_form(users) -> None:
             return
         if not verified:
             st.session_state["resend_token"], st.session_state["resend_email"] = token, email.strip().lower()
-            st.error(auth.MESSAGES["unverified"].format(email=email.strip().lower()))
-            return
-        name = auth.name_for_email(email, users)
-        if not name:
-            st.error(auth.MESSAGES["not_on_list"])
-            return
-        st.session_state["user"] = name
-        st.rerun()
+            st.warning(auth.MESSAGES["unverified"].format(email=email.strip().lower()))
+        else:
+            name = auth.name_for_email(email, users)
+            if not name:
+                st.error(auth.MESSAGES["not_on_list"])
+                return
+            st.session_state.pop("resend_token", None)
+            st.session_state["user"] = name
+            st.rerun()
     if st.session_state.get("resend_token"):
-        if st.button("Resend verification email", key="resend_verify"):
+        if st.button("Resend verification email", key="resend_verify", type="primary", use_container_width=True):
             error = auth.resend_verification(st.session_state["resend_token"])
             (st.error if error else st.success)(error or auth.MESSAGES["resent"].format(email=st.session_state["resend_email"]))
 
