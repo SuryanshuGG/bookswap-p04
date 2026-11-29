@@ -1,4 +1,4 @@
-# restart: set password path (29 Nov)
+# restart: auto-verify and forgot password (29 Nov)
 streamlit==1.66.1
 pandas==3.0.5
 openpyxl==3.1.5
