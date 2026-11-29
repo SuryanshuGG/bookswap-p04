@@ -14,6 +14,7 @@ Uses Firebase's REST API, so no extra Python package is needed.
 """
 
 import json
+import secrets
 import re
 import urllib.error
 import urllib.parse
@@ -23,6 +24,7 @@ import pandas as pd
 import streamlit as st
 
 COLLEGE_DOMAIN = "xime.org"
+AUTO_VERIFIED_SUFFIX = "31blr@xime.org"  # our batch's college emails count as verified (team decision, 29 Nov)
 MIN_PASSWORD = 6  # Firebase's own minimum
 _ENDPOINT = "https://identitytoolkit.googleapis.com/v1/accounts:{action}?key={key}"
 _EMAIL = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
@@ -39,7 +41,8 @@ MESSAGES = {
     "resent": "We sent a new verification link to {email}.",
     "not_on_list": "This email isn't on the Users list. Please contact the literary club coordinator.",
     "no_password": "Please enter your password.",
-    "reset_sent": "If {email} has a BookSwap account, we've emailed a link to set a new password. Check spam too.",
+    "reset_sent": "We've emailed a link to {email} to set your password. Open it (check Spam too), choose a password, then sign in here.",
+    "created_signin": "Account created for {email}. You can sign in now.",
     "reset_email": "Type your college email above first, then tap Forgot password.",
 }
 
@@ -125,6 +128,10 @@ def check_sign_up(name: str, roll: str, email: str, password: str, users: pd.Dat
     return None
 
 
+def auto_verified(email: str) -> bool:
+    return str(email or "").strip().lower().endswith(AUTO_VERIFIED_SUFFIX)
+
+
 def name_for_email(email: str, users: pd.DataFrame) -> str | None:
     match = users[users["College Email"].str.strip().str.lower() == str(email or "").strip().lower()]
     return match.iloc[0]["Name"] if not match.empty else None
@@ -155,6 +162,8 @@ def create_account(email: str, password: str) -> str | None:
     data, error = _call("signUp", {"email": email.strip().lower(), "password": password, "returnSecureToken": True})
     if error:
         return friendly_error(error)
+    if auto_verified(email):
+        return None
     _, error = _call("sendOobCode", {"requestType": "VERIFY_EMAIL", "idToken": data.get("idToken")})
     return friendly_error(error) if error else None
 
@@ -174,14 +183,26 @@ def sign_in(email: str, password: str) -> tuple[str | None, bool, str | None]:
     if error:
         return friendly_error(error), False, None
     users = info.get("users") or [{}]
-    return None, bool(users[0].get("emailVerified")), token
+    return None, bool(users[0].get("emailVerified")) or auto_verified(email), token
 
 
-def send_password_reset(email: str) -> str | None:
-    """Firebase emails a link to set a new password. Same message whether or not the account exists."""
+def send_password_reset(email: str, users: pd.DataFrame | None = None) -> str | None:
+    """Emails a link to set a password.
+
+    Students who used BookSwap before passwords (their email is on the Users tab but
+    they have no Firebase account yet) get an account made for them first, with a
+    random password nobody sees, so the link lets them choose their own.
+    """
     if not _valid_email(email):
         return MESSAGES["reset_email"]
-    _, error = _call("sendOobCode", {"requestType": "PASSWORD_RESET", "email": email.strip().lower()})
+    email = email.strip().lower()
+    if users is not None and not users.empty:
+        if not name_for_email(email, users):
+            return MESSAGES["not_on_list"]
+        _, error = _call("signUp", {"email": email, "password": secrets.token_urlsafe(24), "returnSecureToken": True})
+        if error and error.split(":")[0].strip() != "EMAIL_EXISTS":
+            return friendly_error(error)
+    _, error = _call("sendOobCode", {"requestType": "PASSWORD_RESET", "email": email})
     if error and error.split(":")[0].strip() not in ("EMAIL_NOT_FOUND", "USER_NOT_FOUND"):
         return friendly_error(error)
     return None

@@ -58,7 +58,7 @@ def verified_sign_in_form(users) -> None:
         submitted = st.form_submit_button("Sign in")
         forgot = st.form_submit_button("Forgot password?", type="tertiary")
     if forgot:
-        error = auth.send_password_reset(email)
+        error = auth.send_password_reset(email, users)
         (st.error if error else st.success)(error or auth.MESSAGES["reset_sent"].format(email=str(email).strip().lower()))
         return
     if submitted:
@@ -98,7 +98,8 @@ def verified_sign_up_form(users) -> None:
             return
         save_email(name, email)
         st.session_state["auth_step"] = "signin"
-        st.session_state["auth_notice"] = auth.MESSAGES["check_inbox"].format(email=email.strip().lower())
+        message = "created_signin" if auth.auto_verified(email) else "check_inbox"
+        st.session_state["auth_notice"] = auth.MESSAGES[message].format(email=email.strip().lower())
         st.rerun()
 
 
@@ -197,19 +198,13 @@ def auth_page(mode: str) -> None:
         if notice:
             st.success(notice)
         if mode == "signup":
-            if auth.enabled():
-                st.info("Used BookSwap before, without a password? Do this once: enter your name, roll number "
-                        "and college email, choose a password, then open the verification email we send you.")
             sign_up_form(users)
             st.button("Already have an account? Sign in", key="auth_switch", on_click=go_auth, args=("signin",))
         else:
             if auth.enabled():
-                st.info("Signed in before without a password? Sign-in now needs one. Tap **Set my password** "
-                        "below once, then sign in here.")
+                st.info("Used BookSwap before without a password? Type your college email and tap "
+                        "**Forgot password?** We'll email you a link to set one.")
             sign_in_form(users)
-            if auth.enabled():
-                st.button("Set my password (first time)", key="auth_set_password", type="primary",
-                          use_container_width=True, on_click=go_auth, args=("signup",))
             st.button("New here? Create account", key="auth_switch", on_click=go_auth, args=("signup",))
 
 

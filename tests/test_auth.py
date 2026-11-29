@@ -81,3 +81,42 @@ def test_key_pasted_with_spaces_or_quotes_still_works(monkeypatch):
 
 def test_network_failure_says_why():
     assert "(URLError)" in auth.friendly_error("NETWORK: URLError")
+
+
+def test_batch_emails_count_as_verified(monkeypatch):
+    def fake(action, body):
+        if action == "signInWithPassword":
+            return {"idToken": "t"}, None
+        return {"users": [{"emailVerified": False}]}, None
+    monkeypatch.setattr(auth, "_call", fake)
+    assert auth.sign_in("krishnaa31blr@xime.org", "secret12")[1] is True
+    assert auth.sign_in("someone@xime.org", "secret12")[1] is False
+
+
+def test_batch_sign_up_sends_no_verification_email(monkeypatch):
+    calls = []
+    monkeypatch.setattr(auth, "_call", lambda action, body: (calls.append(action) or {"idToken": "t"}, None))
+    assert auth.create_account("jupalle31blr@xime.org", "secret12") is None
+    assert calls == ["signUp"]
+
+
+OLD_USERS = pd.DataFrame({"Name": ["Krishna"], "College Email": ["krishnaa31blr@xime.org"]})
+
+
+def test_forgot_password_creates_account_for_old_user_then_sends_link(monkeypatch):
+    calls = []
+    monkeypatch.setattr(auth, "_call", lambda action, body: (calls.append((action, body.get("requestType"))) or {}, None))
+    assert auth.send_password_reset("KrishnaA31blr@xime.org", OLD_USERS) is None
+    assert calls == [("signUp", None), ("sendOobCode", "PASSWORD_RESET")]
+
+
+def test_forgot_password_for_existing_account_still_sends_link(monkeypatch):
+    def fake(action, body):
+        return ({}, "EMAIL_EXISTS") if action == "signUp" else ({}, None)
+    monkeypatch.setattr(auth, "_call", fake)
+    assert auth.send_password_reset("krishnaa31blr@xime.org", OLD_USERS) is None
+
+
+def test_forgot_password_refuses_email_not_on_users_tab(monkeypatch):
+    monkeypatch.setattr(auth, "_call", lambda *a: (_ for _ in ()).throw(AssertionError("no call")))
+    assert auth.send_password_reset("stranger31blr@xime.org", OLD_USERS) == auth.MESSAGES["not_on_list"]
