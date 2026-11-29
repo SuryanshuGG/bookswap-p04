@@ -17,6 +17,10 @@ from datetime import date, datetime, timedelta
 import pandas as pd
 import streamlit as st
 
+from bookswap import sheet_cache
+
+sheet_cache.install()
+
 from bookswap import listings
 from bookswap import requests as book_requests
 from bookswap import help as book_help
