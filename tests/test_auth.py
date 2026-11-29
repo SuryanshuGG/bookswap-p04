@@ -72,3 +72,12 @@ def test_password_reset_needs_an_email_and_hides_whether_account_exists(monkeypa
     monkeypatch.setattr(auth, "_call", lambda action, body: (sent.update(body) or {}, "EMAIL_NOT_FOUND"))
     assert auth.send_password_reset("Krishna@XIME.org") is None
     assert sent == {"requestType": "PASSWORD_RESET", "email": "krishna@xime.org"}
+
+
+def test_key_pasted_with_spaces_or_quotes_still_works(monkeypatch):
+    monkeypatch.setattr(auth.st, "secrets", {"firebase_api_key": '  "AIzaKEY123"\n'})
+    assert auth._secret("firebase_api_key") == "AIzaKEY123"
+
+
+def test_network_failure_says_why():
+    assert "(URLError)" in auth.friendly_error("NETWORK: URLError")

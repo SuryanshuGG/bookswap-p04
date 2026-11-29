@@ -16,6 +16,7 @@ Uses Firebase's REST API, so no extra Python package is needed.
 import json
 import re
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import pandas as pd
@@ -57,7 +58,7 @@ FIREBASE_ERRORS = {
     "INVALID_ID_TOKEN": "Your session expired. Please sign in again.",
     "TOKEN_EXPIRED": "Your session expired. Please sign in again.",
     "RESET_PASSWORD_EXCEED_LIMIT": "Too many reset emails. Please wait a few minutes.",
-    "NETWORK": "Couldn't reach the sign-in service. Check your internet and try again.",
+    "NETWORK": "Couldn't reach the sign-in service. Please try again in a minute.",
     "INVALID_EMAIL": f"Please use your college email ending in @{COLLEGE_DOMAIN}.",
     "TOO_MANY_ATTEMPTS_TRY_LATER": "Too many tries. Please wait a few minutes and try again.",
     "USER_DISABLED": "This account is turned off. Please contact the literary club coordinator.",
@@ -67,9 +68,11 @@ FIREBASE_ERRORS = {
 
 def _secret(key: str):
     try:
-        return st.secrets[key]
+        value = st.secrets[key]
     except Exception:
         return None
+    # A key pasted with spaces, a line break or extra quotes breaks the request address
+    return str(value).strip().strip('"').strip("'").strip() if value else None
 
 
 def enabled() -> bool:
@@ -81,6 +84,8 @@ def friendly_error(code: str) -> str:
     """Firebase error codes (e.g. 'WEAK_PASSWORD : Password should be...') in plain words."""
     text = str(code)
     key = text.split(":")[0].strip()
+    if key == "NETWORK" and ":" in text:
+        return f"{FIREBASE_ERRORS['NETWORK']} ({text.split(':', 1)[1].strip()})"
     if key in FIREBASE_ERRORS:
         return FIREBASE_ERRORS[key]
     if "API key" in text or "API_KEY" in text:
@@ -129,7 +134,8 @@ def name_for_email(email: str, users: pd.DataFrame) -> str | None:
 
 def _call(action: str, body: dict) -> tuple[dict, str | None]:
     """POST to Firebase. Returns (data, error_code)."""
-    request = urllib.request.Request(_ENDPOINT.format(action=action, key=_secret("firebase_api_key")),
+    key = urllib.parse.quote(_secret("firebase_api_key") or "", safe="")
+    request = urllib.request.Request(_ENDPOINT.format(action=action, key=key),
                                      data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(request, timeout=15) as response:
@@ -139,8 +145,9 @@ def _call(action: str, body: dict) -> tuple[dict, str | None]:
             return {}, json.loads(error.read()).get("error", {}).get("message", "UNKNOWN")
         except Exception:
             return {}, "UNKNOWN"
-    except Exception:
-        return {}, "NETWORK"
+    except Exception as error:  # no answer from Firebase at all
+        print(f"[BookSwap] Firebase request failed: {type(error).__name__}: {error}", flush=True)
+        return {}, f"NETWORK: {type(error).__name__}"
 
 
 def create_account(email: str, password: str) -> str | None:
