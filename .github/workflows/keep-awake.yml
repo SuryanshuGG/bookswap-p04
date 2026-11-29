@@ -1,10 +1,13 @@
 name: Keep BookSwap awake
 
 # Streamlit Community Cloud puts apps to sleep after 12 hours without traffic.
-# This opens the app in a real browser every 4 hours so it always stays awake.
+# This opens the app in a real browser during the day (times in UTC):
+#   02:55 UTC = 8:25 am IST, so the app is awake well before 8:50 am
+#   06:55 UTC = 12:25 pm IST and 10:55 UTC = 4:25 pm IST keep it awake all day
+# GitHub can start scheduled jobs up to ~15 minutes late, hence the 8:25 start.
 on:
   schedule:
-    - cron: "17 */4 * * *"
+    - cron: "55 2,6,10 * * *"
   workflow_dispatch:
 
 jobs:
