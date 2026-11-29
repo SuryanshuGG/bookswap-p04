@@ -119,4 +119,22 @@ def test_forgot_password_for_existing_account_still_sends_link(monkeypatch):
 
 def test_forgot_password_refuses_email_not_on_users_tab(monkeypatch):
     monkeypatch.setattr(auth, "_call", lambda *a: (_ for _ in ()).throw(AssertionError("no call")))
-    assert auth.send_password_reset("stranger31blr@xime.org", OLD_USERS) == auth.MESSAGES["not_on_list"]
+    assert auth.send_password_reset("stranger@xime.org", OLD_USERS) == auth.MESSAGES["not_on_list"]
+
+
+def test_any_batch_student_can_sign_up():
+    assert auth.check_sign_up("Bipasa Adhya", "31057", "bipasa31blr@xime.org", "secret12", USERS) is None
+
+
+def test_outside_the_batch_is_refused():
+    assert auth.check_sign_up("Someone", "29001", "someone31blr@xime.org", "secret12", USERS) == auth.MESSAGES["not_approved"]
+    assert auth.check_sign_up("Someone", "31001", "someone@xime.org", "secret12", USERS) == auth.MESSAGES["not_approved"]
+
+
+def test_email_already_used_by_someone_else_is_refused():
+    assert auth.check_sign_up("Bipasa", "31057", "riya31blr@xime.org", "secret12", USERS) == auth.MESSAGES["email_taken"]
+
+
+def test_forgot_password_for_new_batch_email_says_create_account(monkeypatch):
+    monkeypatch.setattr(auth, "_call", lambda *a: (_ for _ in ()).throw(AssertionError("no call")))
+    assert "Create account" in auth.send_password_reset("bipasa31blr@xime.org", OLD_USERS)

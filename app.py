@@ -96,7 +96,10 @@ def verified_sign_up_form(users) -> None:
         if error:
             st.error(error)
             return
-        save_email(name, email)
+        if name.strip().lower() in users["Name"].str.strip().str.lower().tolist():
+            save_email(name, email)
+        else:
+            add_user(name, email)  # a new student from the batch joins the Users list
         st.session_state["auth_step"] = "signin"
         message = "created_signin" if auth.auto_verified(email) else "check_inbox"
         st.session_state["auth_notice"] = auth.MESSAGES[message].format(email=email.strip().lower())
