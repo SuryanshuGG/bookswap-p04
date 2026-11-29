@@ -44,7 +44,7 @@ MESSAGES = {
 }
 
 FIREBASE_ERRORS = {
-    "EMAIL_EXISTS": "An account already exists for this email. Please sign in instead.",
+    "EMAIL_EXISTS": "You already set a password for this email. Sign in with it, or tap Forgot password to choose a new one.",
     "WEAK_PASSWORD": f"Use a password of at least {MIN_PASSWORD} characters.",
     "INVALID_LOGIN_CREDENTIALS": "Wrong email or password. New since 29 Nov? Tap Create account first. Forgot it? Tap Forgot password.",
     "INVALID_PASSWORD": "Wrong password. Tap Forgot password to set a new one.",
