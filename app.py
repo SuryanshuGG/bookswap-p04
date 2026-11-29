@@ -197,10 +197,19 @@ def auth_page(mode: str) -> None:
         if notice:
             st.success(notice)
         if mode == "signup":
+            if auth.enabled():
+                st.info("Used BookSwap before, without a password? Do this once: enter your name, roll number "
+                        "and college email, choose a password, then open the verification email we send you.")
             sign_up_form(users)
             st.button("Already have an account? Sign in", key="auth_switch", on_click=go_auth, args=("signin",))
         else:
+            if auth.enabled():
+                st.info("Signed in before without a password? Sign-in now needs one. Tap **Set my password** "
+                        "below once, then sign in here.")
             sign_in_form(users)
+            if auth.enabled():
+                st.button("Set my password (first time)", key="auth_set_password", type="primary",
+                          use_container_width=True, on_click=go_auth, args=("signup",))
             st.button("New here? Create account", key="auth_switch", on_click=go_auth, args=("signup",))
 
 
