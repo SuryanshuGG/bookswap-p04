@@ -25,6 +25,7 @@ import streamlit as st
 
 COLLEGE_DOMAIN = "xime.org"
 AUTO_VERIFIED_SUFFIX = "31blr@xime.org"  # our batch's college emails count as verified (team decision, 29 Nov)
+BATCH_ROLL_PREFIX = "31"  # any student of the batch (roll 31xxx, email ...31blr@xime.org) may sign up
 MIN_PASSWORD = 6  # Firebase's own minimum
 _ENDPOINT = "https://identitytoolkit.googleapis.com/v1/accounts:{action}?key={key}"
 _EMAIL = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
@@ -34,7 +35,7 @@ MESSAGES = {
     "roll": "Please enter your roll number.",
     "email": f"Please use your college email ending in @{COLLEGE_DOMAIN}.",
     "password": f"Use a password of at least {MIN_PASSWORD} characters.",
-    "not_approved": "Your name and roll number aren't on the approved list. Please contact the literary club coordinator.",
+    "not_approved": "Please use your XIME roll number (it starts with 31) and your college email ending in 31blr@xime.org.",
     "email_taken": "This email already belongs to another student. Please sign in instead.",
     "check_inbox": "Account created. We sent a verification link to {email}. Open it, then sign in.",
     "unverified": "Your password is right, but {email} isn't verified yet. Open the link in the email from BookSwap (noreply@bookswap-p04.firebaseapp.com, check Spam), then tap Sign in again. No email? Tap Resend verification email below.",
@@ -44,6 +45,7 @@ MESSAGES = {
     "reset_sent": "We've emailed a link to {email} to set your password. Open it (check Spam too), choose a password, then sign in here.",
     "created_signin": "Account created for {email}. You can sign in now.",
     "reset_email": "Type your college email above first, then tap Forgot password.",
+    "sign_up_first": "There's no BookSwap account for {email} yet. Tap Create account below to make one.",
 }
 
 FIREBASE_ERRORS = {
@@ -117,15 +119,23 @@ def check_sign_up(name: str, roll: str, email: str, password: str, users: pd.Dat
         return MESSAGES["password"]
     row = users[users["Name"].str.strip().str.lower() == name.lower()]
     if row.empty:
-        return MESSAGES["not_approved"]
-    recorded_roll = str(row.iloc[0].get("Roll Number", "")).strip()
-    if recorded_roll and recorded_roll != roll:
-        return MESSAGES["not_approved"]
+        if not batch_student(roll, email):
+            return MESSAGES["not_approved"]
+    else:
+        recorded_roll = str(row.iloc[0].get("Roll Number", "")).strip()
+        if recorded_roll and recorded_roll != roll:
+            return MESSAGES["not_approved"]
     others = users[(users["Name"].str.strip().str.lower() != name.lower())
                    & (users["College Email"].str.strip().str.lower() == email)]
     if not others.empty:
         return MESSAGES["email_taken"]
     return None
+
+
+def batch_student(roll: str, email: str) -> bool:
+    """Roll number like 31057 and a college email ending in 31blr@xime.org."""
+    roll = str(roll or "").strip()
+    return roll.startswith(BATCH_ROLL_PREFIX) and roll.isdigit() and auto_verified(email)
 
 
 def auto_verified(email: str) -> bool:
@@ -198,6 +208,8 @@ def send_password_reset(email: str, users: pd.DataFrame | None = None) -> str | 
     email = email.strip().lower()
     if users is not None and not users.empty:
         if not name_for_email(email, users):
+            if auto_verified(email):
+                return MESSAGES["sign_up_first"].format(email=email)
             return MESSAGES["not_on_list"]
         _, error = _call("signUp", {"email": email, "password": secrets.token_urlsafe(24), "returnSecureToken": True})
         if error and error.split(":")[0].strip() != "EMAIL_EXISTS":
