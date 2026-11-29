@@ -56,6 +56,11 @@ def verified_sign_in_form(users) -> None:
         email = st.text_input("College email", placeholder="name@xime.org")
         password = st.text_input("Password", type="password")
         submitted = st.form_submit_button("Sign in")
+        forgot = st.form_submit_button("Forgot password?", type="tertiary")
+    if forgot:
+        error = auth.send_password_reset(email)
+        (st.error if error else st.success)(error or auth.MESSAGES["reset_sent"].format(email=str(email).strip().lower()))
+        return
     if submitted:
         error, verified, token = auth.sign_in(email, password)
         if error:

@@ -37,14 +37,27 @@ MESSAGES = {
     "unverified": "Verify your email first. Open the link we sent to {email}, then sign in again.",
     "resent": "We sent a new verification link to {email}.",
     "not_on_list": "This email isn't on the Users list. Please contact the literary club coordinator.",
+    "no_password": "Please enter your password.",
+    "reset_sent": "If {email} has a BookSwap account, we've emailed a link to set a new password. Check spam too.",
+    "reset_email": "Type your college email above first, then tap Forgot password.",
 }
 
 FIREBASE_ERRORS = {
     "EMAIL_EXISTS": "An account already exists for this email. Please sign in instead.",
     "WEAK_PASSWORD": f"Use a password of at least {MIN_PASSWORD} characters.",
-    "INVALID_LOGIN_CREDENTIALS": "Wrong email or password.",
-    "INVALID_PASSWORD": "Wrong email or password.",
-    "EMAIL_NOT_FOUND": "Wrong email or password.",
+    "INVALID_LOGIN_CREDENTIALS": "Wrong email or password. New since 29 Nov? Tap Create account first. Forgot it? Tap Forgot password.",
+    "INVALID_PASSWORD": "Wrong password. Tap Forgot password to set a new one.",
+    "EMAIL_NOT_FOUND": "No account for this email yet. Tap Create account first.",
+    "USER_NOT_FOUND": "No account for this email yet. Tap Create account first.",
+    "MISSING_PASSWORD": "Please enter your password.",
+    "MISSING_EMAIL": f"Please enter your college email ending in @{COLLEGE_DOMAIN}.",
+    "PASSWORD_LOGIN_DISABLED": "Email sign-in isn't switched on in Firebase yet. Please tell the team.",
+    "CONFIGURATION_NOT_FOUND": "Sign-in isn't set up in Firebase yet. Please tell the team.",
+    "API_KEY_INVALID": "The app's Firebase key isn't right. Please tell the team.",
+    "INVALID_ID_TOKEN": "Your session expired. Please sign in again.",
+    "TOKEN_EXPIRED": "Your session expired. Please sign in again.",
+    "RESET_PASSWORD_EXCEED_LIMIT": "Too many reset emails. Please wait a few minutes.",
+    "NETWORK": "Couldn't reach the sign-in service. Check your internet and try again.",
     "INVALID_EMAIL": f"Please use your college email ending in @{COLLEGE_DOMAIN}.",
     "TOO_MANY_ATTEMPTS_TRY_LATER": "Too many tries. Please wait a few minutes and try again.",
     "USER_DISABLED": "This account is turned off. Please contact the literary club coordinator.",
@@ -66,8 +79,14 @@ def enabled() -> bool:
 
 def friendly_error(code: str) -> str:
     """Firebase error codes (e.g. 'WEAK_PASSWORD : Password should be...') in plain words."""
-    key = str(code).split(":")[0].strip()
-    return FIREBASE_ERRORS.get(key, "Something went wrong. Please try again.")
+    text = str(code)
+    key = text.split(":")[0].strip()
+    if key in FIREBASE_ERRORS:
+        return FIREBASE_ERRORS[key]
+    if "API key" in text or "API_KEY" in text:
+        return FIREBASE_ERRORS["API_KEY_INVALID"]
+    print(f"[BookSwap] Unrecognised Firebase error: {text}", flush=True)  # shows in Streamlit's logs
+    return f"Sign-in didn't work ({key[:40]}). Please try again, or tell the team this code."
 
 
 def _valid_email(email: str) -> bool:
@@ -137,6 +156,8 @@ def sign_in(email: str, password: str) -> tuple[str | None, bool, str | None]:
     """(error, verified, id_token). Unverified accounts are refused by the caller (criterion 8)."""
     if not _valid_email(email):
         return MESSAGES["email"], False, None
+    if not str(password or ""):
+        return MESSAGES["no_password"], False, None
     data, error = _call("signInWithPassword", {"email": email.strip().lower(), "password": password,
                                                "returnSecureToken": True})
     if error:
@@ -147,6 +168,16 @@ def sign_in(email: str, password: str) -> tuple[str | None, bool, str | None]:
         return friendly_error(error), False, None
     users = info.get("users") or [{}]
     return None, bool(users[0].get("emailVerified")), token
+
+
+def send_password_reset(email: str) -> str | None:
+    """Firebase emails a link to set a new password. Same message whether or not the account exists."""
+    if not _valid_email(email):
+        return MESSAGES["reset_email"]
+    _, error = _call("sendOobCode", {"requestType": "PASSWORD_RESET", "email": email.strip().lower()})
+    if error and error.split(":")[0].strip() not in ("EMAIL_NOT_FOUND", "USER_NOT_FOUND"):
+        return friendly_error(error)
+    return None
 
 
 def resend_verification(id_token: str) -> str | None:

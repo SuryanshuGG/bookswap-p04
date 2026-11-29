@@ -32,7 +32,7 @@ def test_unverified_and_wrong_password(monkeypatch):  # criterion 8
         return {}, None
 
     monkeypatch.setattr(auth, "_call", fake)
-    assert auth.sign_in("krishna@xime.org", "wrong")[0] == "Wrong email or password."
+    assert auth.sign_in("krishna@xime.org", "wrong")[0].startswith("Wrong email or password.")
     error, verified, token = auth.sign_in("krishna@xime.org", "secret12")
     assert error is None and verified is False and token == "t"
     assert auth.sign_in("krishna@gmail.com", "secret12")[0] == auth.MESSAGES["email"]
@@ -49,3 +49,26 @@ def test_create_account_sends_verification(monkeypatch):  # criterion 7
 def test_firebase_errors_in_plain_words():
     assert auth.friendly_error("WEAK_PASSWORD : Password should be at least 6 characters").startswith("Use a password")
     assert auth.friendly_error("EMAIL_EXISTS") == auth.FIREBASE_ERRORS["EMAIL_EXISTS"]
+
+
+def test_empty_password_is_caught_before_firebase(monkeypatch):
+    monkeypatch.setattr(auth, "_call", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no call")))
+    assert auth.sign_in("krishna@xime.org", "")[0] == auth.MESSAGES["no_password"]
+
+
+def test_new_firebase_codes_have_plain_messages():
+    for code in ("MISSING_PASSWORD", "PASSWORD_LOGIN_DISABLED", "CONFIGURATION_NOT_FOUND", "USER_NOT_FOUND", "NETWORK"):
+        assert "Something went wrong" not in auth.friendly_error(code)
+    assert "key" in auth.friendly_error("API key not valid. Please pass a valid API key.")
+
+
+def test_unknown_code_is_shown_not_hidden():
+    assert "SOME_NEW_CODE" in auth.friendly_error("SOME_NEW_CODE : details")
+
+
+def test_password_reset_needs_an_email_and_hides_whether_account_exists(monkeypatch):
+    assert auth.send_password_reset("") == auth.MESSAGES["reset_email"]
+    sent = {}
+    monkeypatch.setattr(auth, "_call", lambda action, body: (sent.update(body) or {}, "EMAIL_NOT_FOUND"))
+    assert auth.send_password_reset("Krishna@XIME.org") is None
+    assert sent == {"requestType": "PASSWORD_RESET", "email": "krishna@xime.org"}
