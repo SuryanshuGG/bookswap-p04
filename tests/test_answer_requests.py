@@ -95,3 +95,13 @@ def test_delete_blocked_while_requests_wait():
     assert delete_change(own, "Krishna", has_pending=True)[0] == "Decline its pending requests first."
     assert delete_change(own, "Krishna", has_pending=False) == (None, {"Status": "Deleted"})
     assert delete_change(book("BK-010"), "Suryanshu", False)[0] is not None   # Reserved can't be deleted
+
+
+def test_owner_can_delete_a_finished_sale_or_swap_but_not_a_book_on_loan():
+    sold = book("BK-005").copy()          # Nandan's Sell book
+    sold["Status"] = "Exchanged"
+    assert delete_change(sold, "Nandan", False) == (None, {"Status": "Deleted"})
+    assert delete_change(sold, "Krishna", False)[0] == "Only the owner can change this listing."
+    lent = book("BK-012").copy()          # Nandan's Lend book
+    lent["Status"] = "Exchanged"
+    assert delete_change(lent, "Nandan", False)[0] == "This book is lent out. Mark it Returned before you delete it."
