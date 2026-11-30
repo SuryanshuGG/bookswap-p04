@@ -43,18 +43,33 @@ BookSwap lets students swap, lend, sell or donate those books to each other on c
 | P04-US14 Donate a book | Donate, can't be requested, coordinator Received, withdraw | My Listings, Coordinator | TC29-TC32 |
 | P04-US15 Peer reviews | Stars, 100 words, one review per student | View details → Reviews | TC26-TC28 |
 
-## Try it (demo accounts)
+## Try it
 
-- Students: sign in with your name and @xime.org email (or email and password once Firebase is on).
-- Coordinator tools: sign in as Chandana (Product Owner) and tap **Coordinator**.
-- Data is saved in the team's Google Sheet: Books, Users, Requests, Wishlist, Announcements, Handovers, Messages, Reviews, Donations, Ratings and Reports tabs.
+- Live app: https://bookswap-p04-atuq2z9hmqnqmnc3rvgxzt.streamlit.app/
+- **New student:** tap **Create account** and use your roll number (starting 31) and your college email ending `31blr@xime.org`. These emails count as verified straight away.
+- **Used BookSwap before passwords?** Type your college email on the sign-in page and tap **Forgot password?**. Firebase emails you a link to set one.
+- **Coordinator tools:** only people whose Role on the Users tab is Coordinator (Chandana) see the **Coordinator** button.
 
-## Switch on email verification (US09 criteria 7 to 9)
+## How it works
 
-1. In the Firebase console, open the project → **Authentication → Sign-in method** → enable **Email/Password**.
-2. In **Project settings → General**, copy the **Web API key**.
-3. In Streamlit → app **Settings → Secrets**, add one line: `firebase_api_key = "the key"` and save.
-4. Make sure each student's name (and roll number, in a **Roll Number** column) is on the Users tab. Sign-up is refused for anyone else.
+```
+ You (browser or phone)
+        |
+        v
+ Streamlit Community Cloud  ---- runs app.py (Python) ---- reads the code from GitHub, branch main
+        |                \
+        |                 \---- Firebase Authentication: email + password sign-in, password reset emails
+        v
+ Google Sheet "BookSwap App Data": Books, Users, Requests, Handovers, Reviews ... (one tab each)
+```
+
+- **Code:** written in Python on our laptops (VS Code), with Claude as a pair programmer. `app.py` draws the screens; the rules live in `bookswap/`, one file per feature; `tests/` holds the automatic checks.
+- **GitHub:** every Jira card gets its own branch (for example `BS-27-search`). We commit there, open a pull request into `main`, review it, and merge.
+- **Streamlit Community Cloud:** free hosting connected to this repo. When `main` changes, it pulls the new code and restarts the live app within about a minute.
+- **Google Sheets:** our database. The app reaches it through a Google service account, a robot account the sheet is shared with. Reads are cached for 15 seconds (`bookswap/sheet_cache.py`) to stay inside Google's limit.
+- **Firebase Authentication:** stores passwords safely and sends password reset emails. We never see or store anyone's password.
+- **Keys:** the service account key and the Firebase key are only in Streamlit's Secrets settings, never in this repo. `.streamlit/secrets.toml` is in `.gitignore`.
+- **Keep-awake:** free Streamlit apps sleep after 12 hours without visits. `.github/workflows/keep-awake.yml` opens the app each morning, midday and afternoon.
 
 ## Run it on your own computer
 
@@ -65,7 +80,7 @@ BookSwap lets students swap, lend, sell or donate those books to each other on c
 ## Where things are
 
 - `app.py`: the app's pages
-- `bookswap/data.py`: reads books and users from the Excel file
+- `bookswap/data.py`: reads the sample books and users (Excel copy, used when the Sheet isn't connected)
 - `bookswap/ui.py`: the book card and cover image
 - `bookswap/users.py`: who can sign in, and sign-up for new students
 - `bookswap/search.py`: search by title or author
@@ -75,6 +90,8 @@ BookSwap lets students swap, lend, sell or donate those books to each other on c
 - `bookswap/handover.py`, `ratings.py`, `auth.py`: handover, rating and report, verified sign-in (Sprint 2)
 - `bookswap/wishlist.py`, `reviews.py`, `donations.py`, `announcements.py`, `help.py`: the other Sprint 2 stories
 - `bookswap/sheet_tabs.py`: shared saving for the Sprint 2 Google Sheet tabs
+- `bookswap/sheet_cache.py`: shared 15-second cache and retry for Google Sheets reads
+- `.github/workflows/keep-awake.yml`, `scripts/keep_awake.py`: keep the free app awake in the daytime
 - `tests/`: automatic checks (run `python -m pytest tests`)
 - `data/BookSwap_40_Books.xlsx`: the 40 sample books, users and lists
 - `docs/ai-usage-log.md`: what was written with AI help, task by task
