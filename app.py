@@ -548,6 +548,16 @@ def my_listings_page() -> None:
                                 listings.update_book(book_id, changes)
                                 st.session_state["listing_message"] = ("success", f"Deleted {book['Title']}.")
                             st.rerun()
+                elif book["Status"] == "Exchanged" and book["Exchange Type"] != "Lend":
+                    # A finished swap or sale can be cleared from browsing by its owner
+                    if st.button("Delete listing", key=f"delete_{book_id}", use_container_width=True):
+                        error, changes = listings.delete_change(book, user, has_pending)
+                        if error:
+                            st.session_state["listing_message"] = ("error", error)
+                        else:
+                            listings.update_book(book_id, changes)
+                            st.session_state["listing_message"] = ("success", f"Deleted {book['Title']}.")
+                        st.rerun()
                 if book["Status"] == "Available":
                     # Donate to the department library (BS-51, US14 criterion 1)
                     if st.button("Donate to the library", key=f"donate_{book_id}", use_container_width=True):

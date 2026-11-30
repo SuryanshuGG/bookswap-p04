@@ -250,6 +250,7 @@ MANAGE_MESSAGES = {
     "has_pending": "Decline its pending requests first.",
     "not_editable": "Only Available or Paused books can be edited.",
     "not_owner": "Only the owner can change this listing.",
+    "on_loan": "This book is lent out. Mark it Returned before you delete it.",
 }
 
 
@@ -293,6 +294,12 @@ def delete_change(book: pd.Series, user: str, has_pending: bool):
         return MANAGE_MESSAGES["not_owner"], {}
     if has_pending:
         return MANAGE_MESSAGES["has_pending"], {}
+    if book["Status"] == "Exchanged":
+        # The exchange is finished, so the owner can clear it from browsing.
+        # A lent book is still coming back, so it stays until it is Returned.
+        if book["Exchange Type"] == "Lend":
+            return MANAGE_MESSAGES["on_loan"], {}
+        return None, {"Status": "Deleted"}
     if book["Status"] not in ("Available", "Paused"):
         return MANAGE_MESSAGES["not_editable"], {}
     return None, {"Status": "Deleted"}
