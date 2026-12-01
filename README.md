@@ -50,6 +50,23 @@ BookSwap lets students swap, lend, sell or donate those books to each other on c
 - **Used BookSwap before passwords?** Type your college email on the sign-in page and tap **Forgot password?**. Firebase emails you a link to set one.
 - **Coordinator tools:** only people whose Role on the Users tab is Coordinator (Chandana) see the **Coordinator** button.
 
+## Download the app
+
+Installable versions are on the [Releases page](https://github.com/SuryanshuGG/bookswap-p04/releases/latest):
+
+| Device | File | How to install |
+| --- | --- | --- |
+| Android phone | `BookSwap.apk` | Open it and allow "Install unknown apps" when asked |
+| Windows laptop | `BookSwap-Setup.exe` | Run it; adds Start menu and desktop shortcuts. If Windows says "protected your PC", tap More info, then Run anyway |
+| Windows, no install | `BookSwap-Portable.exe` | Double-click to run |
+
+Both apps open the live BookSwap and keep you signed in. They're built by `.github/workflows/build-apps.yml` from `apps/android` and `apps/desktop`; run that workflow (Actions, Build apps, Run workflow) with a new version number to publish a new release.
+
+## Staying signed in and email alerts
+
+- **Stay signed in:** after you sign in, the browser keeps a signed cookie for 30 days (`bookswap/session_cookie.py`), so a refresh doesn't sign you out. Sign out clears it.
+- **Email alerts:** the owner gets an email at their college address when someone requests their book, and the requester gets one when it's accepted or declined (`bookswap/notify.py`). To switch this on, add the team's Gmail address and a Gmail app password to Streamlit Secrets as `smtp_user` and `smtp_password`. Students need their college email on the Users tab to receive alerts.
+
 ## How it works
 
 ```
@@ -91,6 +108,9 @@ BookSwap lets students swap, lend, sell or donate those books to each other on c
 - `bookswap/wishlist.py`, `reviews.py`, `donations.py`, `announcements.py`, `help.py`: the other Sprint 2 stories
 - `bookswap/sheet_tabs.py`: shared saving for the Sprint 2 Google Sheet tabs
 - `bookswap/sheet_cache.py`: shared 15-second cache and retry for Google Sheets reads
+- `bookswap/session_cookie.py`: signed cookie that keeps students signed in after a refresh
+- `bookswap/notify.py`: email alerts for new requests and answers
+- `apps/android`, `apps/desktop`: the installable Android and Windows apps
 - `.github/workflows/keep-awake.yml`, `scripts/keep_awake.py`: keep the free app awake in the daytime
 - `tests/`: automatic checks (run `python -m pytest tests`)
 - `data/BookSwap_40_Books.xlsx`: the 40 sample books, users and lists
