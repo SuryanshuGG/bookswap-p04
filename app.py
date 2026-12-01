@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 from bookswap import sheet_cache
 
@@ -31,6 +32,7 @@ from bookswap import reviews
 from bookswap import donations
 from bookswap import ratings
 from bookswap import auth
+from bookswap import session_cookie
 from bookswap.users import save_email
 from bookswap.listings import load_books
 from bookswap.filters import NO_FILTER_MATCH_MESSAGE, filter_books
@@ -75,7 +77,7 @@ def verified_sign_in_form(users) -> None:
                 st.error(auth.MESSAGES["not_on_list"])
                 return
             st.session_state.pop("resend_token", None)
-            st.session_state["user"] = name
+            remember(name)
             st.rerun()
     if st.session_state.get("resend_token"):
         if st.button("Resend verification email", key="resend_verify", type="primary", use_container_width=True):
@@ -106,6 +108,35 @@ def verified_sign_up_form(users) -> None:
         st.rerun()
 
 
+def remember(name: str) -> None:
+    """Sign the student in and keep them signed in after a refresh (signed cookie, 30 days)."""
+    st.session_state["user"] = name
+    st.session_state.pop("signed_out", None)
+    st.session_state["cookie_to_set"] = session_cookie.make_token(name, session_cookie.signing_key())
+
+
+def restore_from_cookie() -> None:
+    """After a refresh, sign the student back in from their cookie."""
+    if "user" in st.session_state or st.session_state.get("signed_out"):
+        return
+    try:
+        token = st.context.cookies.get(session_cookie.COOKIE_NAME)
+    except Exception:
+        return
+    name = session_cookie.read_token(token, session_cookie.signing_key())
+    if name and name in load_users()["Name"].tolist():
+        st.session_state["user"] = name
+
+
+def save_cookie_changes() -> None:
+    """Writes or clears the cookie in the browser (an invisible snippet at the end of the page)."""
+    token = st.session_state.pop("cookie_to_set", None)
+    if token:
+        components.html(session_cookie.set_cookie_script(token), height=0)
+    if st.session_state.pop("cookie_to_clear", None):
+        components.html(session_cookie.clear_cookie_script(), height=0)
+
+
 def sign_in_form(users) -> None:
     if auth.enabled():
         verified_sign_in_form(users)
@@ -122,7 +153,7 @@ def sign_in_form(users) -> None:
         if error:
             st.error(error)
             return
-        st.session_state["user"] = name
+        remember(name)
         st.rerun()
 
 
@@ -150,7 +181,7 @@ def sign_up_form(users) -> None:
             st.error(error)
             return
         add_user(name, email)
-        st.session_state["user"] = name.strip()
+        remember(name.strip())
         st.session_state["welcome"] = True
         st.rerun()
 
@@ -423,6 +454,8 @@ def top_bar() -> None:
         if st.button("Sign out", use_container_width=True):
             for key in ("user", "auth_step", "page", "just_listed", "listing_errors", "just_requested", "req_tab", "listing_message", "wish_message", "coord_message"):
                 st.session_state.pop(key, None)
+            st.session_state["signed_out"] = True      # don't sign back in from the old cookie
+            st.session_state["cookie_to_clear"] = True
             st.rerun()
 
 
@@ -1152,6 +1185,7 @@ def reports_section() -> None:
 
 # ---------- Page flow ----------
 
+restore_from_cookie()
 if "user" not in st.session_state:
     sign_in_page()
 else:
@@ -1175,3 +1209,5 @@ else:
         profile_page()
     else:
         browse_page()
+
+save_cookie_changes()
