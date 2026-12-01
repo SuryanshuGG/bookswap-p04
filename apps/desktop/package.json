@@ -1,0 +1,38 @@
+{
+  "name": "bookswap",
+  "productName": "BookSwap",
+  "version": "1.0.0",
+  "description": "BookSwap: swap, lend and sell books on the XIME campus",
+  "author": "Group 2, Team 3, XIME Bangalore",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^31.7.7",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.xime.bookswap",
+    "productName": "BookSwap",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "icon.png"],
+    "win": {
+      "icon": "icon.png",
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "BookSwap",
+      "artifactName": "BookSwap-Setup.exe"
+    },
+    "portable": { "artifactName": "BookSwap-Portable.exe" }
+  }
+}
