@@ -33,6 +33,7 @@ from bookswap import donations
 from bookswap import ratings
 from bookswap import auth
 from bookswap import session_cookie
+from bookswap import notify
 from bookswap.users import save_email
 from bookswap.listings import load_books
 from bookswap.filters import NO_FILTER_MATCH_MESSAGE, filter_books
@@ -314,6 +315,9 @@ def request_section(book) -> None:
             return
         request_id = book_requests.next_request_id(book_requests.load_requests())
         book_requests.save_request(book_requests.make_request_row(request_id, book["Book ID"], user, offered))
+        # Email the owner so the request isn't missed (feedback, 1 Dec)
+        notify.send(notify.email_for(book["Owner Name"], load_users()),
+                    *notify.new_request_message(book, user, offered_title(offered) if offered else None))
         st.session_state["just_requested"] = request_id
         st.session_state["page"] = "requests"
         st.rerun()
@@ -486,6 +490,18 @@ def answer(request_id: str, accept: bool, return_date=None) -> None:
         st.session_state["listing_message"] = ("error", error)
         return
     book_requests.update_requests(request_changes)
+    # Email each requester whose request was accepted or declined (feedback, 1 Dec)
+    users = load_users()
+    for changed_id, changes in request_changes.items():
+        status = changes.get("Status")
+        row = requests[requests["Request ID"] == changed_id]
+        if status not in ("Accepted", "Declined") or row.empty:
+            continue
+        row = row.iloc[0]
+        title = books.loc[books["Book ID"] == row["Book ID"], "Title"]
+        notify.send(notify.email_for(row["Requester Name"], users),
+                    *notify.answer_message(title.iloc[0] if not title.empty else row["Book ID"],
+                                           row["Requester Name"], st.session_state["user"], status == "Accepted"))
     if book_changes:
         book_id = requests[requests["Request ID"] == request_id].iloc[0]["Book ID"]
         listings.update_book(book_id, book_changes)
