@@ -1,0 +1,82 @@
+# Builds the installable apps and publishes them on a GitHub Release.
+# Run it from Actions > Build apps > Run workflow, or push a tag like v1.0.0.
+name: Build apps
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release tag, e.g. v1.0.0"
+        required: true
+        default: "v1.0.0"
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: ["apps/**", ".github/workflows/build-apps.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: Build the Android app
+        run: gradle -p apps/android assembleRelease --no-daemon
+      - name: Name the file
+        run: cp apps/android/app/build/outputs/apk/release/app-release.apk BookSwap.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: BookSwap.apk
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build the Windows app
+        working-directory: apps/desktop
+        run: |
+          npm install
+          npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            apps/desktop/dist/BookSwap-Setup.exe
+            apps/desktop/dist/BookSwap-Portable.exe
+
+  release:
+    needs: [android, windows]
+    if: github.event_name != 'pull_request'   # a pull request only checks that both apps build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.version || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          name: BookSwap ${{ github.event.inputs.version || github.ref_name }}
+          body: |
+            Installable versions of BookSwap, the XIME campus book exchange.
+
+            **Android phone:** download `BookSwap.apk`, open it, and allow "Install unknown apps" when asked.
+            **Windows laptop:** download `BookSwap-Setup.exe` and run it (adds a Start menu and desktop shortcut), or run `BookSwap-Portable.exe` without installing.
+            If Windows shows "Windows protected your PC", tap **More info**, then **Run anyway** (the app isn't code-signed).
+
+            Both open the live app: https://bookswap-p04-atuq2z9hmqnqmnc3rvgxzt.streamlit.app/
+          files: out/*
