@@ -268,9 +268,10 @@ def request_section(book) -> None:
                 go_to("list")
             return
         titles = dict(zip(offer["Book ID"], offer["Title"]))
-        offered = st.selectbox("Book you offer in return *", list(titles), index=None,
-                               format_func=lambda bid: titles[bid], placeholder="Choose one of your books",
-                               key=f"offer_{book['Book ID']}")
+        # A tap-to-choose list, not a dropdown: on phones the dropdown opened the keyboard
+        # inside this pop-up and closed before the choice registered (feedback, 1 Dec)
+        offered = st.radio("Book you offer in return *", list(titles), index=None,
+                           format_func=lambda bid: titles[bid], key=f"offer_{book['Book ID']}")
     elif book["Exchange Type"] == "Sell":
         st.markdown(note_html(book_requests.pay_note(book)), unsafe_allow_html=True)
 
