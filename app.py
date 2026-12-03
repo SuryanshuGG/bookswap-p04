@@ -133,6 +133,11 @@ def restore_from_cookie() -> None:
 def link_this_phone() -> None:
     """The Android app opens BookSwap with ?device=<phone address>. Save it for the signed-in student."""
     token = st.query_params.get("device")
+    if not push.valid_token(token):
+        try:
+            token = st.context.cookies.get("bookswap_device")      # set by the Android app
+        except Exception:
+            token = None
     if push.valid_token(token):
         st.session_state["device_token"] = token
     token, user = st.session_state.get("device_token"), st.session_state.get("user")

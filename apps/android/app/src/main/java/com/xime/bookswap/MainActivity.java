@@ -146,6 +146,12 @@ public class MainActivity extends Activity {
             return;
         }
         started = true;
+        if (token != null) {
+            // Also as a cookie, so BookSwap gets it even if the link loses ?device=
+            CookieManager cookies = CookieManager.getInstance();
+            cookies.setCookie(APP_URL, "bookswap_device=" + token + "; path=/; max-age=31536000; Secure; SameSite=Lax");
+            cookies.flush();
+        }
         webView.loadUrl(token == null ? APP_URL : APP_URL + "?device=" + Uri.encode(token));
     }
 
