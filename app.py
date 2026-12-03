@@ -34,6 +34,7 @@ from bookswap import ratings
 from bookswap import auth
 from bookswap import session_cookie
 from bookswap import notify
+from bookswap import push
 from bookswap.users import save_email
 from bookswap.listings import load_books
 from bookswap.filters import NO_FILTER_MATCH_MESSAGE, filter_books
@@ -127,6 +128,20 @@ def restore_from_cookie() -> None:
     name = session_cookie.read_token(token, session_cookie.signing_key())
     if name and name in load_users()["Name"].tolist():
         st.session_state["user"] = name
+
+
+def link_this_phone() -> None:
+    """The Android app opens BookSwap with ?device=<phone address>. Save it for the signed-in student."""
+    token = st.query_params.get("device")
+    if push.valid_token(token):
+        st.session_state["device_token"] = token
+    token, user = st.session_state.get("device_token"), st.session_state.get("user")
+    if token and user and st.session_state.get("device_linked_to") != user:
+        try:
+            push.register_device(token, user)
+            st.session_state["device_linked_to"] = user
+        except Exception:
+            pass        # notifications are a bonus; never block the app
 
 
 def save_cookie_changes() -> None:
@@ -318,6 +333,8 @@ def request_section(book) -> None:
         # Email the owner so the request isn't missed (feedback, 1 Dec)
         notify.send(notify.email_for(book["Owner Name"], load_users()),
                     *notify.new_request_message(book, user, offered_title(offered) if offered else None))
+        push.send(book["Owner Name"], "New request for your book",
+                  f"{user} requested \"{book['Title']}\". Tap to accept or decline.")
         st.session_state["just_requested"] = request_id
         st.session_state["page"] = "requests"
         st.rerun()
@@ -458,6 +475,12 @@ def top_bar() -> None:
         if st.button("Sign out", use_container_width=True):
             for key in ("user", "auth_step", "page", "just_listed", "listing_errors", "just_requested", "req_tab", "listing_message", "wish_message", "coord_message"):
                 st.session_state.pop(key, None)
+            if st.session_state.get("device_token"):
+                try:
+                    push.forget_device(st.session_state["device_token"])   # no alerts for a signed-out phone
+                except Exception:
+                    pass
+                st.session_state.pop("device_linked_to", None)
             st.session_state["signed_out"] = True      # don't sign back in from the old cookie
             st.session_state["cookie_to_clear"] = True
             st.rerun()
@@ -502,6 +525,13 @@ def answer(request_id: str, accept: bool, return_date=None) -> None:
         notify.send(notify.email_for(row["Requester Name"], users),
                     *notify.answer_message(title.iloc[0] if not title.empty else row["Book ID"],
                                            row["Requester Name"], st.session_state["user"], status == "Accepted"))
+        book_title = title.iloc[0] if not title.empty else row["Book ID"]
+        if status == "Accepted":
+            push.send(row["Requester Name"], "Request accepted",
+                      f"{st.session_state['user']} accepted your request for \"{book_title}\". Plan the handover.")
+        else:
+            push.send(row["Requester Name"], "Request declined",
+                      f"Your request for \"{book_title}\" was declined. Try another copy or your wishlist.")
     if book_changes:
         book_id = requests[requests["Request ID"] == request_id].iloc[0]["Book ID"]
         listings.update_book(book_id, book_changes)
@@ -1202,6 +1232,7 @@ def reports_section() -> None:
 # ---------- Page flow ----------
 
 restore_from_cookie()
+link_this_phone()
 if "user" not in st.session_state:
     sign_in_page()
 else:
@@ -1226,4 +1257,5 @@ else:
     else:
         browse_page()
 
+link_this_phone()
 save_cookie_changes()

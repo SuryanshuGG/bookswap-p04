@@ -5,7 +5,10 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.ValueCallback;
@@ -16,6 +19,9 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
+
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.messaging.FirebaseMessaging;
 
 /**
  * BookSwap for Android: opens the live BookSwap app full screen.
@@ -30,6 +36,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private ProgressBar progress;
     private ValueCallback<Uri[]> fileCallback;
+    private boolean started = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -101,11 +108,45 @@ public class MainActivity extends Activity {
             }
         });
 
+        // Notifications: ask once (Android 13+), and set up the "Book requests" channel
+        BookSwapMessagingService.createChannel(this);
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
+        }
+
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
+            started = true;
         } else {
-            webView.loadUrl(APP_URL);
+            openBookSwap();
         }
+    }
+
+    /** Opens BookSwap with this phone's notification address, so BookSwap knows where to send alerts. */
+    private void openBookSwap() {
+        String saved = getSharedPreferences("bookswap", MODE_PRIVATE).getString("device_token", null);
+        if (FirebaseApp.getApps(this).isEmpty()) {
+            start(saved);
+            return;
+        }
+        // Don't keep the student waiting: open after 3 seconds even if Firebase is slow
+        new Handler(Looper.getMainLooper()).postDelayed(() -> start(saved), 3000);
+        FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
+            String token = task.isSuccessful() ? task.getResult() : saved;
+            if (token != null) {
+                getSharedPreferences("bookswap", MODE_PRIVATE).edit().putString("device_token", token).apply();
+            }
+            start(token);
+        });
+    }
+
+    private void start(String token) {
+        if (started) {
+            return;
+        }
+        started = true;
+        webView.loadUrl(token == null ? APP_URL : APP_URL + "?device=" + Uri.encode(token));
     }
 
     @Override
