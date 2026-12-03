@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "40289087319",
+    "project_id": "bookswap-p04",
+    "storage_bucket": "bookswap-p04.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:40289087319:android:ae75cf0d39725310899812",
+        "android_client_info": {
+          "package_name": "com.xime.bookswap"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "40289087319-k8r7onsv0kvpa7mcrlbdv90c85ses20u.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAxQ5WG_uM1KeEuENgPVQcRnU951UEJ9SE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "40289087319-k8r7onsv0kvpa7mcrlbdv90c85ses20u.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
