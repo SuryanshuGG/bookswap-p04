@@ -134,6 +134,27 @@ html, body, .stApp, [class*="st-"], button, input, textarea {{ font-family: 'Int
   .bs-panel-title {{ font-size: 24px !important; margin-top: 18px !important; }}
   .block-container {{ padding: 1rem 1rem 2.5rem; }}
 }}
+/* Top bar: profile menu (avatar + three lines) */
+.st-key-bs_topbar [data-testid="stPopover"] button {{ min-height: 44px; border-radius: 999px !important; background: {MINT_SOFT} !important;
+  border: 0 !important; color: {GREEN} !important; font-weight: 800; padding: 0 14px !important; }}
+.st-key-bs_topbar [data-testid="stColumn"]:last-child [data-testid="stVerticalBlock"] {{ align-items: flex-end; }}
+.st-key-bs_topbar [data-testid="stPopover"] {{ display: flex; justify-content: flex-end; width: auto !important; }}
+[data-testid="stPopoverBody"] {{ min-width: 230px; }}
+[data-testid="stPopoverBody"] button {{ justify-content: flex-start !important; min-height: 44px; }}
+@media (max-width: 640px) {{
+  /* Phones: logo + menu on the first line, then the six pages three per row */
+  .st-key-bs_topbar [data-testid="stHorizontalBlock"] {{ display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px !important; align-items: center; }}
+  .st-key-bs_topbar [data-testid="stColumn"] {{ width: auto !important; min-width: 0 !important; flex: none !important; }}
+  .st-key-bs_topbar [data-testid="stColumn"]:first-child {{ grid-column: 1 / 5; grid-row: 1; }}
+  .st-key-bs_topbar [data-testid="stColumn"]:last-child {{ grid-column: 5 / 7; grid-row: 1; }}
+  .st-key-bs_topbar [data-testid="stColumn"]:not(:first-child):not(:last-child) {{ grid-column: span 2; }}
+  .st-key-bs_topbar [data-testid="stColumn"]:not(:first-child):not(:last-child) button {{ min-height: 40px; padding: 4px 6px !important; }}
+  .st-key-bs_topbar [data-testid="stColumn"]:not(:first-child):not(:last-child) button p {{ font-size: 13px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+}}
+@media (max-width: 370px) {{
+  .st-key-bs_topbar [data-testid="stColumn"]:not(:first-child):not(:last-child) button p {{ font-size: 12px !important; }}
+  .st-key-bs_topbar [data-testid="stColumn"]:not(:first-child):not(:last-child) button {{ padding: 4px 3px !important; }}
+}}
 .bs-chip {{ display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 4px 10px; margin: 0 4px 4px 0; white-space: nowrap; }}
 </style>
 """
