@@ -437,58 +437,79 @@ def top_bar() -> None:
     owner_count = book_requests.owner_badge(requests, books, user)
     requester_count = book_requests.requester_badge(requests, user)
     wish_count = wishlist.badge_count(wishlist.load_wishes(), books, user)
-    left, browse, list_book, my_list, my_req, wish, helps, right, button = st.columns(
-        [1.9, 1.6, 1.5, 1.6, 1.6, 1.3, 0.9, 1.6, 1.3], vertical_alignment="center")
-    with left:
-        st.markdown(brand_html(), unsafe_allow_html=True)
-    with browse:
-        if st.button("Browse books", key="nav_browse", use_container_width=True):
-            go_to("browse")
-    with list_book:
-        if st.button("+ List a book", key="nav_list", use_container_width=True):
-            st.session_state.pop("just_listed", None)
-            go_to("list")
-    with my_list:
-        # Badge: new requests on my books (US07 criterion 8)
-        label = f"My Listings ({owner_count})" if owner_count else "My Listings"
-        if st.button(label, key="nav_listings", use_container_width=True):
-            go_to("listings")
-    with my_req:
-        # Badge: my requests accepted or declined since I last looked (US07 criterion 8)
-        label = f"My Requests ({requester_count})" if requester_count else "My Requests"
-        if st.button(label, key="nav_requests", use_container_width=True):
-            st.session_state.pop("just_requested", None)
-            go_to("requests")
-    with wish:
-        # Badge: books on my wishlist that someone has now listed (US10 criterion 6)
-        label = f"Wishlist ({wish_count})" if wish_count else "Wishlist"
-        if st.button(label, key="nav_wishlist", use_container_width=True):
-            go_to("wishlist")
-    with helps:
-        # Guidelines and how-to one tap from every screen (US11 criterion 4)
-        if st.button("Help", key="nav_help", use_container_width=True):
-            go_to("help")
-    with right:
-        st.markdown(user_badge_html(st.session_state["user"]), unsafe_allow_html=True)
-        if st.button("My profile", key="nav_profile", use_container_width=True):
-            go_to("profile")
-        # Coordinator tools: announcements, donations and reports (US13, US14, US09)
-        if announcements.is_coordinator(user, load_users()):
-            if st.button("Coordinator", key="nav_coordinator", use_container_width=True):
-                go_to("coordinator")
-    with button:
-        if st.button("Sign out", use_container_width=True):
-            for key in ("user", "auth_step", "page", "just_listed", "listing_errors", "just_requested", "req_tab", "listing_message", "wish_message", "coord_message"):
-                st.session_state.pop(key, None)
-            if st.session_state.get("device_token"):
-                try:
-                    push.forget_device(st.session_state["device_token"])   # no alerts for a signed-out phone
-                except Exception:
-                    pass
-                st.session_state.pop("device_linked_to", None)
-            st.session_state["signed_out"] = True      # don't sign back in from the old cookie
-            st.session_state["cookie_to_clear"] = True
-            st.rerun()
+    coordinator = announcements.is_coordinator(user, load_users())
+    # One row on laptops; on phones the CSS turns it into logo + menu on top and a 3-per-row grid of pages.
+    with st.container(key="bs_topbar"):
+        left, browse, list_book, my_list, my_req, wish, helps, menu = st.columns(
+            [1.9, 1.6, 1.5, 1.6, 1.6, 1.3, 0.9, 0.75], vertical_alignment="center")
+        with left:
+            st.markdown(brand_html(), unsafe_allow_html=True)
+        with browse:
+            if st.button("Browse books", key="nav_browse", use_container_width=True):
+                go_to("browse")
+        with list_book:
+            if st.button("+ List a book", key="nav_list", use_container_width=True):
+                st.session_state.pop("just_listed", None)
+                go_to("list")
+        with my_list:
+            # Badge: new requests on my books (US07 criterion 8)
+            label = f"My Listings ({owner_count})" if owner_count else "My Listings"
+            if st.button(label, key="nav_listings", use_container_width=True):
+                go_to("listings")
+        with my_req:
+            # Badge: my requests accepted or declined since I last looked (US07 criterion 8)
+            label = f"My Requests ({requester_count})" if requester_count else "My Requests"
+            if st.button(label, key="nav_requests", use_container_width=True):
+                st.session_state.pop("just_requested", None)
+                go_to("requests")
+        with wish:
+            # Badge: books on my wishlist that someone has now listed (US10 criterion 6)
+            label = f"Wishlist ({wish_count})" if wish_count else "Wishlist"
+            if st.button(label, key="nav_wishlist", use_container_width=True):
+                go_to("wishlist")
+        with helps:
+            # Guidelines and how-to one tap from every screen (US11 criterion 4)
+            if st.button("Help", key="nav_help", use_container_width=True):
+                go_to("help")
+        with menu:
+            # Profile menu: avatar + three lines; My profile, Coordinator tools and Sign out live inside it.
+            # Each choice runs as a callback, so the menu closes as the new page opens.
+            initial = (user.strip()[:1] or "?").upper()
+            with st.popover(initial, icon=":material/menu:", key="bs_profile_menu",
+                            on_change="rerun"):
+                st.markdown(user_badge_html(user), unsafe_allow_html=True)
+                st.button("My profile", key="nav_profile", icon=":material/person:", use_container_width=True,
+                          on_click=menu_choice, args=("profile",))
+                # Coordinator tools: announcements, donations and reports (US13, US14, US09)
+                if coordinator:
+                    st.button("Coordinator", key="nav_coordinator", icon=":material/campaign:", use_container_width=True,
+                              on_click=menu_choice, args=("coordinator",))
+                st.button("Sign out", key="nav_signout", icon=":material/logout:", use_container_width=True,
+                          on_click=menu_choice, args=("sign_out",))
+
+
+def menu_choice(choice: str) -> None:
+    """Runs before the next screen is drawn: close the profile menu, then open the page or sign out."""
+    st.session_state["bs_profile_menu"] = False
+    if choice == "sign_out":
+        sign_out(rerun=False)
+    else:
+        st.session_state["page"] = choice
+
+
+def sign_out(rerun: bool = True) -> None:
+    for key in ("user", "auth_step", "page", "just_listed", "listing_errors", "just_requested", "req_tab", "listing_message", "wish_message", "coord_message"):
+        st.session_state.pop(key, None)
+    if st.session_state.get("device_token"):
+        try:
+            push.forget_device(st.session_state["device_token"])   # no alerts for a signed-out phone
+        except Exception:
+            pass
+        st.session_state.pop("device_linked_to", None)
+    st.session_state["signed_out"] = True      # don't sign back in from the old cookie
+    st.session_state["cookie_to_clear"] = True
+    if rerun:
+        st.rerun()
 
 
 def clear_filters() -> None:
